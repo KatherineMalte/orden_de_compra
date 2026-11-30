@@ -121,6 +121,7 @@ def _lineas_y_resumen(
             "precio": f["prcio_cmpra"],
             "us": f["prcio_mnda"],
             "t": total_linea,
+            "obs": _txt(f["obsrvcion"]),
             "sel": k == sel_i,
             "url": url_linea(k),
         })
@@ -335,6 +336,7 @@ def agregar_linea(
     cant: str = Form(...),
     precio: str = Form(...),
     precio_us: str = Form(""),
+    obsrvcion: str = Form(""),
 ):
     detalle = {
         "codigo_plu": codigo_plu,
@@ -342,6 +344,7 @@ def agregar_linea(
         "nivel": nivel,
         "precio": _a_float(precio),
         "precio_us": _a_float(precio_us),
+        "obsrvcion": obsrvcion.strip() or None,
     }
 
     try:
@@ -405,8 +408,9 @@ def guardar_nuevo(
     codigo_plu: int = Form(...),
     nivel: int = Form(...),
     cant: str = Form(...),
-    precio: str = Form(...),
+    precio: str = Form(""),
     precio_us: str = Form(""),
+    obsrvcion: str = Form(""),
 ):
     ingresado = {
         "fecha_pedido": fecha_pedido.isoformat(),
@@ -431,6 +435,7 @@ def guardar_nuevo(
         "nivel": nivel,
         "precio": _a_float(precio),
         "precio_us": _a_float(precio_us),
+        "obsrvcion": obsrvcion.strip() or None,
     }]
 
     try:

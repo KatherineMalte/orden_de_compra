@@ -139,6 +139,7 @@ class PedidoService:
             detalle.setdefault("precio_us", 0)
             detalle.setdefault("numero_lote", None)
             detalle["localizacion"] = cabecera.get("bodega_destino")
+            detalle.setdefault("obsrvcion", None)
 
         # 2. Validar (con los datos ya completos).
         PedidoService._validar_cabecera(cabecera)
@@ -411,7 +412,8 @@ class PedidoService:
                 "cantidad_pedida": d["cantidad_pedida"],
                 "precio": d["precio"],
                 "precio_us": d["precio_us"],
-                "localizacion": existente["lclzcion"],   # tal como está guardada
+                "localizacion": existente["lclzcion"],
+                "obsrvcion": existente["obsrvcion"],
             })
             logger.info("Línea actualizada | pedido=%s plu=%s nivel=%s filas=%r",
                         numero_pedido, plu, nivel, filas)

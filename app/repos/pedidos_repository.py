@@ -109,7 +109,7 @@ def cargar_pedido(numero_pedido: int) -> dict | None:
         """
         SELECT b.cdgo_plu, d.nmbre_prdcto, b.tpo_lmpza, b.lclzcion, l.nmbre AS nombre_localizacion,
                b.cntdad_pdda, b.cntdad_rcbda, b.pso_rcbdo,
-               b.prcio_cmpra, b.prcio_mnda, b.nmro_lte, b.lte_prvdor,
+               b.prcio_cmpra, b.prcio_mnda, b.nmro_lte, b.lte_prvdor, b.obsrvcion,
                CASE WHEN d.envse = 'GRN' THEN d.undad ELSE d.envse END AS unidad
         FROM pddo_prdcto b
         INNER JOIN prdctos d ON d.cdgo_plu = b.cdgo_plu

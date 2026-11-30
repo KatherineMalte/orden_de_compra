@@ -317,14 +317,15 @@
             <input value="{{ c.reg }}{% if c.fcha_recibido %}  -  {{ c.fcha_recibido }}{% endif %}" readonly>
           </div>
 
-          <!-- Descripción (el servicio todavía no la guarda) -->
+          <!-- Observación -->
           <div class="f c6">
             <label style="display:flex;justify-content:space-between">
               Descripción
-              <span class="cnt">0/255 caracteres</span>
+              <span class="cnt" id="cnt-obs">255 caracteres restantes</span>
             </label>
-            <textarea name="descripcion" rows="3" maxlength="255" placeholder="Descripción del requerimiento..." {{
-              cab_dis }} {% if modo=="consulta" %}readonly{% endif %}></textarea>
+            <textarea name="obsrvcion" id="obsrvcion" rows="3" maxlength="255"
+              placeholder="Descripción del requerimiento..." {% if modo=="consulta" %}readonly{% endif
+              %}>{{ sel.obs or '' }}</textarea>
           </div>
 
           <!-- Cantidad -->
@@ -425,12 +426,6 @@
           title="{{ 'Solo pedidos en estado Pendiente' if modo == 'consulta' and numero else 'Primero cree el pedido' }}">+</button>
         {% endif %}
 
-        {% if modo == "consulta" %}
-        <button class="btn" type="button" id="btn-editar" title="Editar producto seleccionado" aria-label="Editar">
-          <img src="/static/css/img/editar.png" alt="Eliminar" class="icono-btn">
-        </button>
-        {% endif %}
-
         {# 🗑 : eliminar la línea seleccionada #}
         {% if puede_editar %}
         <button class="btn peligro" type="submit" form="form-pedido" formaction="/eliminar-detalle" formmethod="post"
@@ -494,7 +489,8 @@
 
       {% if pedido %}
       <a class="btn" href="/?valor={{ pedido }}">✔ Finalizar</a>
-      <button class="btn primary" type="submit" form="form-pedido">➕ Agregar producto</button>
+      <button class="btn primary" type="submit" form="form-pedido" id="btn-agregar-producto">
+        ➕ Agregar producto</button>
       {% elif modo == "nuevo" %}
       <button class="btn primary" type="submit" form="form-pedido">🚚 Crear solicitud</button>
       {% else %}
@@ -578,32 +574,57 @@
 
       const btnEditar = document.getElementById("btn-editar");
       const btnGuardar = document.getElementById("btn-guardar-cambios");
-      const formulario = document.getElementById("form-pedido");
+      const form = document.getElementById("form-pedido");
+      if (!btnEditar || !btnGuardar || !form) return;
 
-      if (!btnEditar || !btnGuardar || !formulario) return;
-
-      const campos = ["cant", "precio", "precio_us"]
-        .map(id => document.getElementById(id))
-        .filter(Boolean);
-
+      const precio = document.getElementById("precio");
+      const precioUs = document.getElementById("precio_us");
+      const trm = form.querySelector('[name="trm"]');
       let editando = false;
+
+      function aplicarTipo(limpiar) {
+        const m = form.querySelector('input[name="tipo_pedido"]:checked');
+        const esInt = !!m && m.value === "internacional";
+        precio.readOnly = esInt; precio.required = !esInt;
+        precioUs.readOnly = !esInt; precioUs.required = esInt;
+        if (limpiar) (esInt ? precio : precioUs).value = "";
+      }
 
       btnEditar.addEventListener("click", function () {
         if (editando) return;
 
-        campos.forEach(campo => { campo.readOnly = false; });
+        // 1. Habilita todo lo que tenga name (los hidden no se tocan)
+        form.querySelectorAll("input[name], select[name], textarea[name]").forEach(el => {
+          if (el.type === "hidden") return;
+          el.disabled = false;
+          el.readOnly = false;
+        });
+
+        // 2. El select "nivel" chocaría con el hidden "nivel" (llave original de la línea)
+        document.getElementById("nivel").name = "nivel_nuevo";
+
+        // 3. TRM viene formateada con fmt: pásala a número crudo
+        if (trm) { trm.type = "number"; trm.value = trm.dataset.raw || ""; }
+
+        // 4. Precio según tipo de pedido
+        form.querySelectorAll('input[name="tipo_pedido"]')
+          .forEach(r => r.addEventListener("change", () => aplicarTipo(true)));
+        aplicarTipo(false);
+
+        // 5. Obligatorios
+        ["proveedor", "fecha_pedido", "fecha_pactada", "bodega", "cant", "nivel_nuevo"]
+          .forEach(n => { const e = form.querySelector(`[name="${n}"]`); if (e) e.required = true; });
 
         btnGuardar.disabled = false;
         btnEditar.disabled = true;
         editando = true;
-
-        if (campos[0]) campos[0].focus();
+        form.querySelector('[name="cant"]').focus();
       });
 
       btnGuardar.addEventListener("click", function () {
         if (!editando) return;
-        if (!formulario.reportValidity()) return;
-        formulario.submit();
+        if (!form.reportValidity()) return;
+        form.submit();
       });
     });
   </script>
@@ -630,6 +651,20 @@
         .forEach(r => r.addEventListener('change', () => aplicar(true)));
 
       aplicar(false);
+    })();
+  </script>
+  <!--valida campo de observacion-->
+  <script>
+    (() => {
+      const ta = document.getElementById('obsrvcion');
+      const cnt = document.getElementById('cnt-obs');
+      if (!ta || !cnt) return;
+
+      const actualizar = () => {
+        cnt.textContent = (ta.maxLength - ta.value.length) + ' caracteres restantes';
+      };
+      ta.addEventListener('input', actualizar);
+      actualizar();   // estado inicial (útil al editar un texto ya guardado)
     })();
   </script>
 </body>

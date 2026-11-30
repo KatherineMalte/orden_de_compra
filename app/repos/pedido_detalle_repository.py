@@ -32,7 +32,8 @@ class PedidoDetalleRepository:
                 prcio_cmpra,
                 prcio_mnda,
                 lclzcion,
-                nmro_lte
+                nmro_lte,
+                obsrvcion
             )
             VALUES (
                 :numero_pedido,
@@ -42,7 +43,8 @@ class PedidoDetalleRepository:
                 :precio,
                 :precio_us,
                 :localizacion,
-                :numero_lote
+                :numero_lote,
+                :obsrvcion
             )
         """)
 
@@ -55,6 +57,7 @@ class PedidoDetalleRepository:
             "precio_us": datos_detalle["precio_us"],
             "localizacion": datos_detalle["localizacion"],
             "numero_lote": datos_detalle["numero_lote"],
+            "obsrvcion": datos_detalle["obsrvcion"]
         }
 
         resultado = self.connection.execute(sql, parametros)
@@ -73,7 +76,8 @@ class PedidoDetalleRepository:
                 cntdad_pdda = :cantidad_pedida,
                 prcio_cmpra = :precio,
                 prcio_mnda = :precio_us,
-                lclzcion = :localizacion
+                lclzcion = :localizacion,
+                obsrvcion = :obsrvcion
             WHERE nmro_pddo = :numero_pedido
               AND cdgo_plu = :codigo_plu
               AND tpo_lmpza = :nivel
@@ -87,6 +91,7 @@ class PedidoDetalleRepository:
             "numero_pedido": datos_detalle["numero_pedido"],
             "codigo_plu": datos_detalle["codigo_plu"],
             "nivel": datos_detalle["nivel"],
+            "obsrvcion": datos_detalle["obsrvcion"]
         }
 
         resultado = self.connection.execute(sql, parametros)
@@ -120,53 +125,6 @@ class PedidoDetalleRepository:
 
         return resultado.rowcount
 
-    def obtener_detalles_pedido(self, numero_pedido: int) -> list[dict]:
-        """
-        Consulta todos los detalles asociados a un pedido.
-        Retorna una lista de diccionarios.
-        """
-
-        sql = text("""
-            SELECT
-                nmro_pddo,
-                cdgo_plu,
-                cntdad_pdda,
-                tpo_lmpza,
-                prcio_cmpra,
-                prcio_mnda,
-                lclzcion,
-                nmro_lte,
-                cntdad_rcbda,
-                pso_rcbdo,
-                lte_prvdor
-            FROM pddo_prdcto
-            WHERE nmro_pddo = :numero_pedido
-        """)
-
-        resultado = self.connection.execute(
-            sql,
-            {"numero_pedido": numero_pedido}
-        )
-
-        return [dict(fila) for fila in resultado.mappings().all()]
-
-    def validar_detalles_pedido(self, numero_pedido: int) -> bool:
-        """
-        Comprueba si un pedido tiene al menos un detalle.
-        """
-
-        sql = text("""
-            SELECT TOP 1 1 AS existe
-            FROM pddo_prdcto
-            WHERE nmro_pddo = :numero_pedido
-        """)
-
-        resultado = self.connection.execute(
-            sql,
-            {"numero_pedido": numero_pedido}
-        )
-
-        return resultado.first() is not None
     
     def _precio_historico(self, codigo_proveedor: int, codigo_plu: int) -> float:
         """Último precio registrado para proveedor + producto. 0 si no hay."""
