@@ -74,13 +74,7 @@ class PedidoRepository:
 
         return resultado.rowcount
     
-    def actualizar_pedido(self, datos_pedido: dict) -> int:
-        """
-        Actualiza la cabecera de un pedido existente en pddos_prvdor.
-
-        Retorna la cantidad de filas afectadas (0 si el pedido no existe).
-        """
-
+    def actualizar_cabecera_pedido(self, datos_pedido: dict) -> int:
         sql = text("""
             UPDATE pddos_prvdor
             SET idntfccion      = :codigo_proveedor,
@@ -88,6 +82,7 @@ class PedidoRepository:
                 tpo_ped         = :tipo_pedido,
                 trm             = :trm,
                 lte_int         = :lote_interno,
+                bdga_dstno      = :bodega_destino,
                 orden_cmpra_int = :orden_compra,
                 actlzcion       = :fecha_servidor
             WHERE nmro_pddo = :numero_pedido
@@ -100,10 +95,8 @@ class PedidoRepository:
             "tipo_pedido": datos_pedido["tipo_pedido"],
             "trm": datos_pedido["trm"],
             "lote_interno": datos_pedido["lote_interno"],
+            "bodega_destino": datos_pedido["bodega_destino"],
             "orden_compra": datos_pedido.get("orden_compra"),
             "fecha_servidor": datos_pedido["fecha_servidor"],
         }
-
-        resultado = self.connection.execute(sql, parametros)
-
-        return resultado.rowcount
+        return self.connection.execute(sql, parametros).rowcount

@@ -18,6 +18,9 @@ from app.repos import pedidos_repository
 from app.repos.pedidos_repository import ESTADOS_GRUPOS
 from app.repos.catalogos_repository import CatalogosRepository as Catalogos
 from app.services.pedidos_service import PedidoService,ProductoDuplicado
+from fastapi.responses import JSONResponse
+from app.services.trm_service import TrmService, TrmNoDisponible
+
 
 CAMPOS = {
     "numero_pedido": "Pedido No",
@@ -469,9 +472,18 @@ def actualizar_detalle(
     codigo_plu: int = Form(...),
     nivel: int = Form(...),
     cant: str = Form(...),
-    precio: str = Form(...),
+    precio: str = Form(""),
     precio_us: str = Form(""),
     localizacion: str = Form(""),
+    obsrvcion: str = Form(""),
+    #cabecera
+    proveedor: int = Form(...),
+    fecha_pactada: date = Form(...),
+    tipo_pedido: str = Form(""),
+    orden_compra: str = Form(""),
+    lote: str = Form(""),
+    trm: str = Form(""),
+    bodega: str = Form(...),
 ):
     logger.info("========== INICIO ENDPOINT ACTUALIZAR DETALLE ==========")
 
@@ -481,11 +493,21 @@ def actualizar_detalle(
         codigo_plu,
         nivel,
     )
-
+    es_int = tipo_pedido == "internacional"
     try:
         # 1. Convertir y construir los datos.
         logger.info("Convirtiendo valores del formulario.")
-
+        cab = {
+        "numero_pedido": numero_pedido,
+        "codigo_proveedor": proveedor,
+        "fecha_pactada": fecha_pactada,
+        "tipo_pedido": (2 if es_int else 1) if tipo_pedido else None,
+        "trm": _a_float(trm),
+        "lote_interno": lote.strip() or None,
+        "bodega_destino": bodega,
+        "orden_compra": orden_compra.strip() or None,
+        "fecha_servidor": Conexion.fecha_servidor(),
+         }
         datos_detalle = {
             "numero_pedido": numero_pedido,
             "codigo_plu": codigo_plu,
@@ -494,6 +516,7 @@ def actualizar_detalle(
             "precio": _a_float(precio),
             "precio_us": _a_float(precio_us),
             "localizacion": localizacion.strip() or None,
+            "obsrvcion": obsrvcion.strip()[:255] or None,
         }
 
         logger.info(
@@ -510,7 +533,7 @@ def actualizar_detalle(
             "Llamando a PedidoService.actualizar_detalle_pedido()."
         )
 
-        filas = PedidoService.actualizar_detalle_pedido(datos_detalle)
+        filas = PedidoService.actualizar_detalle_pedido(cab,datos_detalle)
 
         logger.info(
             "Respuesta del servicio | Filas afectadas: %s",
@@ -618,3 +641,10 @@ def eliminar_detalle(
 
     # 303: la consulta se recarga y la grilla y el gráfico quedan actualizados
     return RedirectResponse(f"/?valor={numero_pedido}", status_code=303)
+
+@router.get("/api/trm")
+def api_trm(fecha: date):
+    try:
+        return {"trm": TrmService.obtener(fecha)}
+    except TrmNoDisponible as e:
+        return JSONResponse({"trm": 0, "error": str(e)}, status_code=404)

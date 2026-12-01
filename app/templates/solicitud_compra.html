@@ -167,29 +167,23 @@
             <label>Proveedor</label>
             <select name="proveedor" id="proveedor" {{ req }} {{ cab_dis }} {% if modo=="consulta" %}disabled{% endif
               %}>
-
-              {% if modo == "consulta" %}
-              {% for proveedor in cat.proveedores %}
-              {% if c.prov|string == proveedor.valor|string %}
-              <option value="{{ proveedor.valor }}" selected>{{ proveedor.texto }}</option>
-              {% endif %}
-              {% endfor %}
-              {% else %}
               <option value="">Seleccione un proveedor</option>
               {% for proveedor in cat.proveedores %}
               <option value="{{ proveedor.valor }}" {% if c.prov|string==proveedor.valor|string %}selected{% endif %}>
                 {{ proveedor.texto }}
               </option>
               {% endfor %}
-              {% endif %}
             </select>
           </div>
 
           <!-- Fecha pedido -->
+
+
           <div class="f c3">
             <label>Fecha Pedido</label>
-            <input type="date" name="fecha_pedido" value="{{ c.fped }}" {{ req }} {{ cab_dis }} {% if modo=="consulta"
-              %}readonly{% endif %}>
+
+            <input type="date" name="fecha_pedido" value="{{ c.fped }}" data-bloqueado readonly tabindex="-1" {{ req }}
+              {{ cab_dis }}>
           </div>
 
           <!-- Fecha pactada -->
@@ -416,14 +410,16 @@
         {# + : agregar productos #}
         {% if pedido %}
         <button class="btn" type="submit" form="form-pedido" title="Agregar producto al pedido {{ pedido }}"
-          aria-label="Agregar producto">+</button>
+          aria-label="Agregar producto">
+        <img src="/static/css/img/anadir.png" alt="Eliminar" class="icono-btn"></button>
         {% elif modo == "consulta" and numero and puede_agregar %}
         <a class="btn" href="/nuevo?pedido={{ numero }}" title="Agregar productos a este pedido"
           aria-label="Agregar producto">
           <img src="/static/css/img/anadir.png" alt="Eliminar" class="icono-btn"></a>
         {% else %}
         <button class="btn" disabled aria-label="Agregar producto"
-          title="{{ 'Solo pedidos en estado Pendiente' if modo == 'consulta' and numero else 'Primero cree el pedido' }}">+</button>
+          title="{{ 'Solo pedidos en estado Pendiente' if modo == 'consulta' and numero else 'Primero cree el pedido' }}">
+        <img src="/static/css/img/anadir.png" alt="Eliminar" class="icono-btn"></button>
         {% endif %}
 
         {# 🗑 : eliminar la línea seleccionada #}
@@ -519,12 +515,80 @@
   <script>
     (function () {
       const URL_PRODUCTO = "/api/pedidos/producto/";
-
+      const form = document.getElementById("form-pedido");
       const plu = document.getElementById("codigo_plu");
       const nombre = document.getElementById("nombre_producto");
       const error = document.getElementById("error_producto");
+      const precio = document.getElementById("precio");
+      const precioUs = document.getElementById("precio_us");
+      const trm = form.querySelector('[name="trm"]');
+      const fecha = form.querySelector('[name="fecha_pedido"]');
+
       let espera = null;
       let control = null;
+
+      async function aplicarTipo(limpiar) {
+
+        const m = form.querySelector(
+          'input[name="tipo_pedido"]:checked'
+        );
+
+        const esInt = !!m && m.value === "internacional";
+
+        precio.readOnly = esInt;
+        precio.required = !esInt;
+
+        precioUs.readOnly = !esInt;
+        precioUs.required = esInt;
+
+        if (limpiar) {
+          (esInt ? precio : precioUs).value = "";
+        }
+
+        if (!esInt) {
+          trm.value = "";
+          trm.readOnly = true;
+          trm.required = false;
+          return;
+        }
+
+        trm.required = true;
+
+        trm.readOnly = true;
+        trm.placeholder = "Consultando TRM...";
+
+        try {
+          const r = await fetch(
+            `/api/trm?fecha=${encodeURIComponent(fecha.value)}`
+          );
+
+          if (!r.ok) throw new Error("Error consultando TRM");
+
+          const d = await r.json();
+
+          if (d.trm > 0) {
+            trm.value = d.trm;
+          } else {
+            throw new Error("TRM no disponible");
+          }
+
+        } catch (e) {
+          trm.readOnly = false;
+          trm.placeholder = "Escríbela manualmente";
+        }
+      }
+
+      // Cambio de tipo de pedido
+      form.querySelectorAll('input[name="tipo_pedido"]')
+        .forEach(r => {
+          r.addEventListener("change", () => aplicarTipo(true));
+        });
+
+      // Cambio de fecha
+      fecha.addEventListener("change", () => {
+        trm.value = "";
+        aplicarTipo(false);
+      });
 
       function limpiar(msg) {
         nombre.value = "";
@@ -582,12 +646,35 @@
       const trm = form.querySelector('[name="trm"]');
       let editando = false;
 
-      function aplicarTipo(limpiar) {
+      async function aplicarTipo(limpiar) {
         const m = form.querySelector('input[name="tipo_pedido"]:checked');
         const esInt = !!m && m.value === "internacional";
+        const trm = form.querySelector('[name="trm"]');
+        const fecha = form.querySelector('[name="fecha_pedido"]').value;
+
         precio.readOnly = esInt; precio.required = !esInt;
         precioUs.readOnly = !esInt; precioUs.required = esInt;
         if (limpiar) (esInt ? precio : precioUs).value = "";
+
+        if (!esInt) {                       // nacional: TRM vacío y bloqueado
+          trm.value = ""; trm.readOnly = true; trm.required = false;
+          return;
+        }
+
+        trm.required = true;
+        if (trm.value && Number(trm.value) > 0) return;   // ya trae valor: no lo pises
+
+        trm.readOnly = true;
+        trm.placeholder = "Consultando…";
+        try {
+          const r = await fetch(`/api/trm?fecha=${encodeURIComponent(fecha)}`);
+          const d = await r.json();
+          if (d.trm > 0) { trm.value = d.trm; }
+          else { trm.readOnly = false; trm.placeholder = "Escríbela manualmente"; }
+        } catch {
+          trm.readOnly = false;
+          trm.placeholder = "Escríbela manualmente";
+        }
       }
 
       btnEditar.addEventListener("click", function () {
@@ -596,6 +683,7 @@
         // 1. Habilita todo lo que tenga name (los hidden no se tocan)
         form.querySelectorAll("input[name], select[name], textarea[name]").forEach(el => {
           if (el.type === "hidden") return;
+          if (el.hasAttribute("data-bloqueado")) return;   // <-- nuevo
           el.disabled = false;
           el.readOnly = false;
         });

@@ -7,7 +7,7 @@ from app.repos import pedidos_repository
 from app.repos.pedido_detalle_repository import PedidoDetalleRepository
 from app.repos.consecutivo_repository import ConsecutivoRepository
 from sqlalchemy import text
-
+from app.services.trm_service import TrmService, TrmNoDisponible
 logger = logging.getLogger(__name__)
 
 class ProductoDuplicado(ValueError):
@@ -196,7 +196,7 @@ class PedidoService:
         }
         
     @staticmethod
-    def actualizar_detalle_pedido(datos_detalle: dict, terminal: str = "") -> int:
+    def actualizar_detalle_pedido(datos_cab: dict,datos_detalle: dict, terminal: str = "") -> int:
         numero_pedido = int(datos_detalle["numero_pedido"])
 
         pedido = pedidos_repository.cargar_pedido(numero_pedido)
@@ -206,6 +206,10 @@ class PedidoService:
         cab = pedido["cabecera"]
         if not PedidoService.es_pendiente(cab["estdo"]):
             raise ValueError("Solo se pueden modificar pedidos en estado Pendiente.")
+        
+        # Si el tipo no llegó, conserva el que ya tenía el pedido
+        if datos_cab.get("tipo_pedido") is None:
+            datos_cab["tipo_pedido"] = cab["tpo_ped"]
 
 
         try:
@@ -284,8 +288,31 @@ class PedidoService:
 
                 # 4. Instanciar repositorio.
                 logger.info("Instanciando PedidoDetalleRepository.")
+                
+                
+                
+                # Resolver precios según el tipo de pedido
+                tipo_pedido = datos_cab.get("tipo_pedido")
 
+                #es_int = tipo_pedido == "internacional"
+                es_int = str(tipo_pedido).strip() == "2"
+
+                trm, precio_cop, precio_us = PedidoService._resolver_precios(
+                    es_int=es_int,
+                    trm=float(datos_cab.get("trm") or 0),
+                    #trm=float(datos_detalle.get("trm") or 0),
+                    precio=float(datos_detalle.get("precio") or 0),
+                    precio_us=float(datos_detalle.get("precio_us") or 0),
+                    fecha=cab["fcha_pddo"],
+                )
+
+                # Actualizar los valores que se guardarán
+                datos_cab["trm"] = trm
+                datos_detalle["precio"] = precio_cop
+                datos_detalle["precio_us"] = precio_us
+                
                 detalle_repo = PedidoDetalleRepository(connection)
+                cabecera_repo = PedidoRepository(connection)
 
                 # 5. Ejecutar actualización.
                 logger.info(
@@ -296,12 +323,12 @@ class PedidoService:
                 )
 
                 filas = detalle_repo.actualizar_detalle_pedido(datos_detalle)
-
                 logger.info(
                     "Resultado de actualización. Filas afectadas: %s",
                     filas,
                 )
-
+                if cabecera_repo.actualizar_cabecera_pedido(datos_cab) == 0:
+                    raise ValueError("No se pudo actualizar la cabecera del pedido.")
                 # 6. Validar resultado.
                 if filas == 0:
                     logger.warning(
@@ -453,3 +480,16 @@ class PedidoService:
             logger.info("Detalle eliminado | pedido=%s filas=%r", datos["numero_pedido"], filas)
 
         return filas
+    
+    @staticmethod
+    def _resolver_precios(es_int: bool, trm: float, precio: float,
+                        precio_us: float, fecha) -> tuple[float, float, float]:
+        """Devuelve (trm, precio_cop, precio_us)."""
+        if not es_int:
+            return 0.0, precio, 0.0
+        if not trm or trm <= 0:
+            try:
+                trm = TrmService.obtener(fecha)
+            except TrmNoDisponible as e:
+                raise ValueError(f"{e} Ingrésala manualmente.")
+        return trm, round(precio_us * trm, 2), precio_us

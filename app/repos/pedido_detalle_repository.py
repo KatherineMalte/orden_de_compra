@@ -91,7 +91,7 @@ class PedidoDetalleRepository:
             "numero_pedido": datos_detalle["numero_pedido"],
             "codigo_plu": datos_detalle["codigo_plu"],
             "nivel": datos_detalle["nivel"],
-            "obsrvcion": datos_detalle["obsrvcion"]
+            "obsrvcion": datos_detalle["obsrvcion"],
         }
 
         resultado = self.connection.execute(sql, parametros)
