@@ -323,11 +323,13 @@ def _agregar_con_error(request: Request, pedido: int, texto: str, codigo: int,
     return templates.TemplateResponse(
         request, "solicitud_compra.html", ctx, status_code=codigo
     )
-    
 @router.get("/", response_class=HTMLResponse)
 def inicio(request: Request, campo: str = "numero_pedido", valor: str = "",
-           valor2: str = "",
-           i: int | None = None, l: int = 0):
+           valor2: str = "", i: int | None = None, l: int = 0):
+    # Sin parámetros (app recién abierta): igual que pulsar el botón Nuevo
+    if not request.query_params:
+        return _pagina(request, contexto_nuevo(request))
+
     return _pagina(request, contexto_consulta(campo, valor, i, l, valor2=valor2))
 
 @router.post("/nuevo/{pedido}/lineas", response_class=HTMLResponse)

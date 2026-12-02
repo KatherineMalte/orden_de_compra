@@ -18,7 +18,7 @@
 
       <a class="btn" href="/">← Volver</a>
 
-      {% if modo == "consulta" %}
+      {% if modo in ("consulta", "nuevo") and not pedido %}
       <form class="nav" method="get" action="/">
         <select class="btn" name="campo" aria-label="Buscar por">
           {% for k, nombre in campos.items() %}
