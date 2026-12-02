@@ -654,12 +654,11 @@
 
         precio.readOnly = esInt; precio.required = !esInt;
         precioUs.readOnly = !esInt; precioUs.required = esInt;
-        if (limpiar) (esInt ? precio : precioUs).value = "";
 
-        if (!esInt) {                       // nacional: TRM vacío y bloqueado
-          trm.value = ""; trm.readOnly = true; trm.required = false;
-          return;
-        }
+        trm.readOnly = !esInt;
+        trm.required = esInt;
+
+        if (!esInt) return;
 
         trm.required = true;
         if (trm.value && Number(trm.value) > 0) return;   // ya trae valor: no lo pises
